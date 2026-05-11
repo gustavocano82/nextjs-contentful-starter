@@ -1,101 +1,78 @@
-# Netlify Next.js + Contentful Minimal Starter
+# Tarefas — PWA Next.js
 
-![Screenshot](https://assets.stackbit.com/docs/tutorial-shared-thumb.png)
+App pessoal de tarefas, otimizado para iPhone (PWA "Add to Home Screen") e alimentável via REST a partir de qualquer cliente — incluindo o Claude chat.
 
-**⚡ View demo:** [nextjs-contentful-starter.netlify.app](https://nextjs-contentful-starter.netlify.app/)
+## Stack
 
-## Prerequisites
+- Next.js 16 (App Router) + React 19
+- Tailwind v4
+- Armazenamento: `data/tasks.json` (filesystem) — fácil de trocar por DB depois
 
-Before you begin, please make sure you have the following:
+## Rodando localmente
 
-- [Netlify account](https://www.netlify.com/)
-- [Contentful account](https://www.contentful.com/)
-- GitHub, GitLab or Bitbucket account
-- Node v18+ or later
-- (optional) [nvm](https://github.com/nvm-sh/nvm) for Node version management.
+```bash
+cp .env.example .env
+# defina API_TOKEN com algo aleatório e longo
+npm install
+npm run dev
+```
 
-## Getting Started
+Abra `http://localhost:3000`. A rota raiz redireciona para `/tasks`. Cole o token na primeira tela.
 
-### Clone this repository
+## Instalando no iPhone
 
-Fork and clone your repository, then run `npm install` in its root directory.
+1. Suba o app em HTTPS (Vercel/Netlify/etc.). PWAs no iOS exigem HTTPS.
+2. No iPhone, abra a URL no Safari.
+3. Toque em compartilhar → **Adicionar à Tela de Início**.
+4. Abra o ícone que aparece. Vai abrir em tela cheia, sem barra de URL.
+5. Cole o `API_TOKEN` na primeira tela.
 
-### Create Contentful Space
+## API
 
-After signing into Contentful, create a new space. 
+Todas as rotas exigem `Authorization: Bearer <API_TOKEN>` (se `API_TOKEN` estiver definido).
 
-### Generate Management Token
+| Método | Caminho            | Corpo                                  | Resposta                  |
+| ------ | ------------------ | -------------------------------------- | ------------------------- |
+| GET    | `/api/tasks`       | —                                      | `{ tasks: [...] }`        |
+| POST   | `/api/tasks`       | `{ title, notes?, due? }`              | `{ task }` (201)          |
+| PATCH  | `/api/tasks/{id}`  | `{ title?, notes?, due?, done? }`      | `{ task }`                |
+| DELETE | `/api/tasks/{id}`  | —                                      | 204                       |
 
-If you don't already have a management token (or _personal access token_), generate one. To do so, go into your new empty space, then:
+`GET /api/tasks?done=false` para esconder concluídas.
 
-1. Click _Settings_
-1. Choose _API Keys_
-1. Select the _Content management tokens_ tab
-1. Click the button to generate a new token
+### Exemplos curl
 
-![Generate content management token](./docs/generate-mgmt-token.png)
+```bash
+# Listar
+curl -H "Authorization: Bearer $API_TOKEN" https://seu-app/api/tasks
 
-### Generate Preview & Delivery API Keys
+# Criar
+curl -X POST https://seu-app/api/tasks \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{"title":"Comprar pão","due":"2026-05-12"}'
 
-From the same place you generated the management token, you can now generate API access keys.
+# Concluir
+curl -X PATCH https://seu-app/api/tasks/<id> \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{"done":true}'
 
-1. Select the *content delivery / preview tokens* tab
-1. Choose *Add API key*
+# Apagar
+curl -X DELETE https://seu-app/api/tasks/<id> \
+  -H "Authorization: Bearer $API_TOKEN"
+```
 
-### Set Environment Variables
+## Alimentando pelo Claude chat
 
-In your project, duplicate `.env.example` to `.env`. 
+Como o app é REST, qualquer um destes funciona:
 
-Fill in the values in the file based on the keys you've created. 
+- Cole comandos curl aqui no chat e peça para o Claude executar/ajustar.
+- Crie uma ferramenta MCP que faça HTTP nessas rotas (recomendado para uso recorrente).
+- Use o Claude.ai com uma integração genérica de fetch.
 
-Note: the Contentful space ID can be viewed and copied via *Settings->General Settings* in Contentful.
+## Notas
 
-### Import Content
-
-Import the provided content models & content into Contentful by running the `import.js` script:
-
-    npm run import
-
-If the import fails to run, make sure that you've run `npm install` and that all keys in your `.env` file are set correctly.
-
-### Run the Website
-
-Run the Next.js development server:
-
-    npm run dev
-
-Visit [localhost:3000](http://localhost:3000) and you should see the example content you imported into your new Contentful space.
-
-### Run Netlify Visual Editor in Local Development Mode
-
-Keep the Next.js development server running, and open a new command-line window in the same directory.
-
-Install Stackbit's CLI tools (once):
-    
-    npm i -g @stackbit/cli@latest
-
-Run the CLI:
-
-    stackbit dev
-
-Click the displayed link to [localhost:8090/_stackbit](http://localhost:8090/_stackbit) and the visual editor will open.
-
-### Create a Cloud-Based Netlify Project
-
-To deploy a cloud-based Netlify project your need to connected your repository to Netlify:
-
-1. If you haven't created your GitHub project repository, create it and push your code to GitHub
-2. Open the [app.netlify.com](https://app.netlify.com/), and choose "Import from Git" in the "Import an existing project" section
-3. In the "Configure site and deploy" step you will see the "Visual editor" section. To make it work, you will need to install "Netlify Visual Editor GitHub App" in your GitHub account.
-4. Deploy your project
-
-## Next Steps
-
-Here are a few suggestions on what to do next if you're new to Netlify visual editor:
-
-- Learn [how Netlify visual editor works](https://docs.netlify.com/visual-editor/overview/)
-- Check [Netlify visual editor reference documentation](https://visual-editor-reference.netlify.com/)
-
-## Support
-
-If you get stuck along the way, get help in our [support forums](https://answers.netlify.com/).
+- `data/tasks.json` é filesystem; em hosts serverless (Vercel/Netlify Functions) o disco é efêmero. Para produção real troque por Vercel KV, Upstash Redis, Postgres, ou Contentful (o starter original já tem credenciais para isso).
+- O `API_TOKEN` é comparado em tempo constante (`crypto.timingSafeEqual`-like).
+- O token do cliente fica em `localStorage`; serve para um usuário pessoal, não compartilhe a URL com pessoas em quem não confie.
